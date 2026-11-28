@@ -2,5 +2,6 @@ node_modules
 dist
 dist-gh
 verify
+src/Untitled-1.txt
 *.local
 .DS_Store
