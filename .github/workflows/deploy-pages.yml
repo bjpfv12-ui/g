@@ -1,6 +1,9 @@
 # Деплой игры на GitHub Pages.
-# Сборка выполняется на раннере GitHub, артефакт dist загружается в Pages,
-# публикация идёт через официальный deploy-pages.
+#
+# Pages у этого репозитория настроен на ветку gh-pages, поэтому публикуем
+# собранный dist прямо в неё: официальный deploy-pages здесь не работает —
+# создание deployment'а падает с 500 (источник Pages указывает на ветку,
+# а не на GitHub Actions).
 name: Deploy to GitHub Pages
 
 on:
@@ -9,9 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 # Новый пуш в main отменяет предыдущий незавершённый деплой.
 concurrency:
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build
+    name: Build and publish
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -42,25 +43,18 @@ jobs:
           # ассеты находят друг друга.
           VITE_BASE: /${{ github.event.repository.name }}/
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-        with:
-          # Включает Pages, если он ещё не был включён в настройках репозитория.
-          enablement: true
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    name: Deploy
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish to gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          cd dist
+          touch .nojekyll
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "deploy: ${GITHUB_SHA}"
+          git push --force \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/gh-pages
